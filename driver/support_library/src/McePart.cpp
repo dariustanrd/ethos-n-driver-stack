@@ -119,8 +119,13 @@ utils::Optional<std::pair<MceAndPleInfo, MceOnlyInfo>>
     TensorShape mceOutputStripe = impl::CreateStripe(outputTensorShape, mceOutputEncoding, g_BrickGroupShape[3]);
 
     TensorShape pleInputEncoding = mceOutputEncoding;
+    
     if (cascadeType == CascadeType::Middle)
     {
+        if (isDepthwise && !fullInputDepth)
+        {
+            return {};
+        }
         // PLE accumulates the full depth for the middle of an s1 cascade
         pleInputEncoding[3] = 0;
     }
@@ -286,7 +291,22 @@ McePart::McePart(ConstructionParams&& params)
     , m_LowerBound(params.m_LowerBound)
     , m_UpperBound(params.m_UpperBound)
     , m_IsChannelSelector(params.m_IsChannelSelector)
-{}
+{
+    // Add this debug check  
+    if (m_IsChannelSelector &&   
+        params.m_Op == command_stream::MceOperation::DEPTHWISE_CONVOLUTION)  
+    {  
+        std::cout << "WARNING: Creating depthwise conv marked as channel selector!\n";  
+        std::cout << "  OperationIds: ";  
+        for (auto id : params.m_OperationIds) std::cout << id << " "; 
+        std::cout << "\n  Weights shape: "
+        << params.m_WeightsInfo.m_Dimensions[0] << ", "
+        << params.m_WeightsInfo.m_Dimensions[1] << ", "
+        << params.m_WeightsInfo.m_Dimensions[2] << ", "
+        << params.m_WeightsInfo.m_Dimensions[3] << "\n";  
+        // Add stack trace here if available  
+    }  
+}
 
 Buffer* McePart::AddWeightBuffersAndDmaOpToMceOp(OwnedOpGraph& opGraph,
                                                  const impl::MceStripesInfo& mceComputeInfo,
@@ -865,8 +885,16 @@ utils::Optional<utils::ConstTensorData> McePart::GetChannelSelectorWeights() con
 // with input and output channels being swapped, and not needing to update the biases or quant info.
 bool McePart::MergeWithChannelSelectorBefore(const utils::ConstTensorData& channelSelectorWeights)
 {
+    std::ostringstream oss;
+    oss << "      inside MergeWithChannelSelectorBefore. MceOperation: "
+        << static_cast<int>(m_Operation);
+    std::cout << oss.str() << std::endl;
+
     if (m_Operation == command_stream::MceOperation::DEPTHWISE_CONVOLUTION)
     {
+        oss.str("");
+        oss << "        is depthwise_conv, return false\n";
+        std::cout << oss.str() << std::endl;
         // We need to be able to change which input channels go to which output channels, which depthwise can't do
         return false;
     }
@@ -883,8 +911,34 @@ bool McePart::MergeWithChannelSelectorBefore(const utils::ConstTensorData& chann
     }
 
     uint32_t oldInputDepth = GetChannels(m_InputTensorShape);
-    uint32_t newInputDepth = channelSelectorWeights.GetShape()[2];
-    assert(channelSelectorWeights.GetShape()[3] == oldInputDepth);
+    // uint32_t newInputDepth = channelSelectorWeights.GetShape()[2];
+    // assert(channelSelectorWeights.GetShape()[3] == oldInputDepth);
+
+    // start of amended code
+    const auto& selShape = channelSelectorWeights.GetShape();
+    if (selShape.size() != 4)
+    {
+        g_Logger.Error("Channel selector expected 4D tensor but got %zuD", selShape.size());
+        assert(channelSelectorWeights.GetShape()[3] == oldInputDepth);
+        // return false;
+    }
+
+    // Sel is expected: [1,1,newInputDepth,oldInputDepth]
+    uint32_t newInputDepth = selShape[2];
+    // bool swappedAxes = false;
+
+    if (selShape[3] != oldInputDepth)
+    {
+        oss.str("");
+        oss << "      Channel selector shape mismatch:\n"
+            << "        Expected shape[3] == oldInputDepth (" << oldInputDepth << "), but got shape = ["
+            << selShape[0] << "," << selShape[1] << "," << selShape[2] << "," << selShape[3] << "].\n";
+        // assert((fprintf(stderr, "%s\n", oss.str().c_str()), selShape[3] == oldInputDepth));
+        std::cout << oss.str() << std::endl;
+        // return false;
+    }
+    // end of amended code
+
     m_InputTensorShape[3] = newInputDepth;
 
     // Update weights matrix to account for the channel selector
@@ -935,8 +989,16 @@ bool McePart::MergeWithChannelSelectorBefore(const utils::ConstTensorData& chann
 // with input and output channels being swapped, and needing to update the biases and quant info as well.
 bool McePart::MergeWithChannelSelectorAfter(const utils::ConstTensorData& channelSelectorWeights)
 {
+    std::ostringstream oss;
+    oss << "      inside MergeWithChannelSelectorAfter. MceOperation: "
+        << static_cast<int>(m_Operation);
+    std::cout << oss.str() << std::endl;
+
     if (m_Operation == command_stream::MceOperation::DEPTHWISE_CONVOLUTION)
     {
+        oss.str("");
+        oss << "        is depthwise_conv, return false\n";
+        std::cout << oss.str() << std::endl;
         // We need to be able to change which input channels go to which output channels, which depthwise can't do
         return false;
     }

@@ -40,6 +40,10 @@ std::unique_ptr<McePart> NetworkToGraphOfPartsConverter::CreateIdentityMcePart(c
                                                                                const CompilationOptions& compOpt,
                                                                                const HardwareCapabilities& capabilities)
 {
+    std::ostringstream oss;
+    oss.str("");
+    oss << "\n" << "NetworkToGraphOfPartsConverter::CreateIdentityMcePart";
+    std::cout << oss.str() << std::endl;
     McePart::ConstructionParams params(estOpt, compOpt, capabilities, m_DebuggingContext, m_ThreadPool);
     params.m_Id                     = m_GraphOfParts.GeneratePartId();
     params.m_InputTensorShape       = shape;
@@ -61,7 +65,13 @@ std::unique_ptr<McePart> NetworkToGraphOfPartsConverter::CreateIdentityMcePart(c
     params.m_OutputDataType = outputDataType;
     params.m_LowerBound     = outputDataType == DataType::UINT8_QUANTIZED ? 0 : -128;
     params.m_UpperBound     = outputDataType == DataType::UINT8_QUANTIZED ? 255 : 127;
-    params.m_IsChannelSelector = (inputQuantInfo == outputQuantInfo);
+    params.m_IsChannelSelector = false;
+    oss.str("");
+    oss << "\n" 
+    << "creating McePart for DepthwiseConvolution with params.m_IsChannelSelector = " 
+    << params.m_IsChannelSelector
+    << "\n with ID: " << params.m_Id;
+    std::cout << oss.str() << std::endl;
     auto mcePart               = std::make_unique<McePart>(std::move(params));
     return mcePart;
 }
@@ -283,6 +293,11 @@ void NetworkToGraphOfPartsConverter::Visit(Constant& constant)
 
 void NetworkToGraphOfPartsConverter::Visit(DepthwiseConvolution& depthwise)
 {
+    std::ostringstream oss;
+    oss.str("");
+    oss << "\n" << "NetworkToGraphOfPartsConverter::Visit(DepthwiseConvolution& depthwise)";
+    std::cout << oss.str() << std::endl;
+
     std::vector<BasePart*> parts;
     auto convInfo = depthwise.GetConvolutionInfo();
 
@@ -294,6 +309,9 @@ void NetworkToGraphOfPartsConverter::Visit(DepthwiseConvolution& depthwise)
 
     if (supportedLevel == SupportedLevel::EstimateOnly)
     {
+        oss.str("");
+        oss << "\n" << "supportedLevel == SupportedLevel::EstimateOnly";
+        std::cout << oss.str() << std::endl;
         const TensorInfo& outputInfo    = depthwise.GetOutput(0).GetTensorInfo();
         std::set<uint32_t> operationIds = { depthwise.GetId(), depthwise.GetBias().GetId(),
                                             depthwise.GetWeights().GetId() };
@@ -308,6 +326,9 @@ void NetworkToGraphOfPartsConverter::Visit(DepthwiseConvolution& depthwise)
     }
     else
     {
+        oss.str("");
+        oss << "\n" << "supportedLevel != SupportedLevel::EstimateOnly";
+        std::cout << oss.str() << std::endl;
         TensorInfo mceOperationInput        = depthwise.GetInput(0).GetTensorInfo();
         TensorInfo mceOperationOutput       = depthwise.GetOutput(0).GetTensorInfo();
         TensorShape uninterleavedInputShape = depthwise.GetInput(0).GetTensorInfo().m_Dimensions;
@@ -381,6 +402,12 @@ void NetworkToGraphOfPartsConverter::Visit(DepthwiseConvolution& depthwise)
         params.m_LowerBound        = mceOperationOutput.m_DataType == DataType::UINT8_QUANTIZED ? 0 : -128;
         params.m_UpperBound        = mceOperationOutput.m_DataType == DataType::UINT8_QUANTIZED ? 255 : 127;
         params.m_IsChannelSelector = false;
+        oss.str("");
+        oss << "\n" 
+        << "creating McePart for DepthwiseConvolution with params.m_IsChannelSelector = " 
+        << params.m_IsChannelSelector
+        << "\n with ID: " << params.m_Id;
+        std::cout << oss.str() << std::endl;
         auto mcePart               = std::make_unique<McePart>(std::move(params));
 
         if (convInfo.m_Stride.m_X > 1 || convInfo.m_Stride.m_Y > 1)
@@ -397,6 +424,10 @@ void NetworkToGraphOfPartsConverter::Visit(DepthwiseConvolution& depthwise)
 
 void NetworkToGraphOfPartsConverter::Visit(StandalonePadding& padding)
 {
+    std::ostringstream oss;
+    oss.str("");
+    oss << "\n" << "NetworkToGraphOfPartsConverter::Visit(StandalonePadding& padding)";
+    std::cout << oss.str() << std::endl;
     std::vector<BasePart*> parts;
     const Padding& paddingInfo   = padding.GetPadding();
     const TensorInfo& inputInfo  = padding.GetInput(0).GetTensorInfo();
@@ -434,7 +465,12 @@ void NetworkToGraphOfPartsConverter::Visit(StandalonePadding& padding)
     params.m_LowerBound             = outputInfo.m_DataType == DataType::UINT8_QUANTIZED ? 0 : -128;
     params.m_UpperBound             = outputInfo.m_DataType == DataType::UINT8_QUANTIZED ? 255 : 127;
     params.m_IsChannelSelector      = false;
-
+    oss.str("");
+    oss << "\n" 
+    << "creating McePart for DepthwiseConvolution with params.m_IsChannelSelector = " 
+    << params.m_IsChannelSelector
+    << "\n with ID: " << params.m_Id;
+    std::cout << oss.str() << std::endl;
     auto mcePart = std::make_unique<McePart>(std::move(params));
     parts.push_back(mcePart.get());
     m_GraphOfParts.AddPart(std::move(mcePart));
@@ -1422,7 +1458,12 @@ void NetworkToGraphOfPartsConverter::Visit(EstimateOnly& estimateOnly)
 }
 
 void NetworkToGraphOfPartsConverter::Visit(Resize& resize)
-{
+{   
+    std::ostringstream oss;
+    oss.str("");
+    oss << "\n" << "NetworkToGraphOfPartsConverter::Visit(Resize & resize)";
+    std::cout << oss.str() << std::endl;
+
     const TensorInfo& inputInfo   = resize.GetInput(0).GetTensorInfo();
     const TensorShape& inputShape = inputInfo.m_Dimensions;
     const TensorInfo& outputInfo  = resize.GetOutput(0).GetTensorInfo();
@@ -1457,6 +1498,12 @@ void NetworkToGraphOfPartsConverter::Visit(Resize& resize)
     params.m_UpsampleType   = ConvertResizeAlgorithmToMceUpsampleType(resizeInfo.m_Algo);
     params.m_LowerBound     = outputInfo.m_DataType == DataType::UINT8_QUANTIZED ? 0 : -128;
     params.m_UpperBound     = outputInfo.m_DataType == DataType::UINT8_QUANTIZED ? 255 : 127;
+    oss.str("");
+    oss << "\n" 
+    << "creating McePart for DepthwiseConvolution with params.m_IsChannelSelector = " 
+    << params.m_IsChannelSelector
+    << "\n with ID: " << params.m_Id;
+    std::cout << oss.str() << std::endl;
     auto mcePart            = std::make_unique<McePart>(std::move(params));
 
     std::vector<BasePart*> parts;
@@ -1512,6 +1559,11 @@ std::vector<BasePart*> NetworkToGraphOfPartsConverter::CreateTransposeConv(const
                                                                            const TensorInfo& outputInfo,
                                                                            const std::set<uint32_t>& operationIds)
 {
+    
+    std::ostringstream oss;
+    oss.str("");
+    oss << "\n" << "NetworkToGraphOfPartsConverter::CreateTransposeConv";
+    std::cout << oss.str() << std::endl;
     std::vector<BasePart*> parts;
 
     // TransposeConvolution is implemented as an upscale (padding) operation + a convolution.
@@ -1606,7 +1658,12 @@ std::vector<BasePart*> NetworkToGraphOfPartsConverter::CreateTransposeConv(const
         params.m_UpsampleType           = upsampleType;
         params.m_LowerBound             = inputInfo.m_DataType == DataType::UINT8_QUANTIZED ? 0 : -128;
         params.m_UpperBound             = inputInfo.m_DataType == DataType::UINT8_QUANTIZED ? 255 : 127;
-
+        oss.str("");
+        oss << "\n" 
+        << "creating McePart for DepthwiseConvolution with params.m_IsChannelSelector = " 
+        << params.m_IsChannelSelector
+        << "\n with ID: " << params.m_Id;
+        std::cout << oss.str() << std::endl;
         auto identityDepthwisePart = std::make_unique<McePart>(std::move(params));
         parts.push_back(identityDepthwisePart.get());
         m_GraphOfParts.AddPart(std::move(identityDepthwisePart));

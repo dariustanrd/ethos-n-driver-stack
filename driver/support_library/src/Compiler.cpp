@@ -206,6 +206,7 @@ CompilerResult Compiler::Compile()
                             [&](std::ofstream& s) {
                                 SaveEstimatedOpGraphToDot(opGraph, estimatedOpGraph, s, DetailLevel::High, {}, {}, {});
                             });
+    g_Logger.Debug("Completed SaveEstimatedOpGraphToDot");
 
     if (m_EstimationOptions.has_value())
     {
@@ -214,7 +215,14 @@ CompilerResult Compiler::Compile()
     }
 
     std::set<uint32_t> operationIds = m_Network.GetOperationIds();
+    std::cout << "Network Operation IDs:";
+    for (const auto& id : operationIds)
+    {
+        std::cout << " " << id;
+    }
+    std::cout << std::endl;
 
+    g_Logger.Debug("Starting CommandStreamGenerator");
     startTime = std::chrono::high_resolution_clock::now();
 
     CommandStreamGenerator commandStreamGenerator(opGraph, estimatedOpGraph, operationIds, m_Capabilities,

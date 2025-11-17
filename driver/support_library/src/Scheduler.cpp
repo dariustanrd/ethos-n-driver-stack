@@ -710,6 +710,7 @@ void Scheduler::ScheduleOneStripe(const uint32_t agentId)
 
 void Scheduler::Schedule()
 {
+    g_Logger.Debug("Inside Scheduler::Schedule()");
     // For debugging the scheduling dependencies, dump out some of the intermediate command stream representation
     if (m_DebuggingContext.m_DebugInfo.m_DumpDebugFiles >= CompilationOptions::DebugLevel::Medium)
     {

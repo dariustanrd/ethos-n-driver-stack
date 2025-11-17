@@ -331,10 +331,30 @@ std::vector<std::unique_ptr<CompiledNetwork>> Compile(const Network& network, co
     {
         result.push_back(compiler.Compile().compiledOpGraph.m_CompiledNetwork);
     }
-    catch (const std::runtime_error& e)
+    catch (const std::exception& e)
     {
-        // Need better approach for error reporting from support library.
-        g_Logger.Error("Error: %s", e.what());
+        std::string msg = std::string("Ethos-N compile failed while compiling network '") +
+                      + "': " + e.what();
+        g_Logger.Error("%s", msg.c_str());
+        std::cerr << msg << std::endl;
+
+        // Throw new runtime_error but nest original so we can inspect it later if desired
+        std::throw_with_nested(std::runtime_error(msg));
+
+        // // Strong logging for diagnostics
+        // g_Logger.Error("Ethos-N compilation threw std::exception: %s", e.what());
+
+        // // Also emit to stderr in case Python/C layer doesn't log g_Logger output
+        // std::cerr << "Ethos-N compilation error: " << e.what() << std::endl;
+
+        // // Rethrow to ensure the caller sees the original exception and message
+        // throw;
+    }
+    catch (...)
+    {
+        g_Logger.Error("Ethos-N compilation threw unknown exception type");
+        std::cerr << "Ethos-N compilation threw unknown exception type" << std::endl;
+        throw; // rethrow unknown exception
     }
     return result;
 }

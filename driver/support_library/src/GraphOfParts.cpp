@@ -193,7 +193,12 @@ void GraphOfParts::RemoveConnection(PartInputSlot inputSlot)
 
 void GraphOfParts::MergeChannelSelectors()
 {
+    std::ostringstream oss;
     auto partIt = m_Parts.begin();
+    size_t numParts = m_Parts.size();
+    oss.str("");
+    oss << "\n" << "num parts:" << numParts << "\n";
+    std::cout << oss.str() << std::endl;
     while (partIt != m_Parts.end())
     {
         const std::unique_ptr<BasePart>& channelSelectorPart = partIt->second;
@@ -205,16 +210,28 @@ void GraphOfParts::MergeChannelSelectors()
             continue;
         }
         ConstTensorData channelSelectorWeights = o.value();
+        oss.str("");
+        oss << "\n" << "channelSelectorPart ID:" << channelSelectorPart->GetPartId();
+        std::cout << oss.str() << std::endl;
 
         // Check if can be merged with the part afterwards
+        oss.str("");
+        oss << "  Check if can be merged with the part afterwards";
+        std::cout << oss.str() << std::endl;
         {
             std::vector<PartConnection> connections = GetDestinationConnections(channelSelectorPart->GetPartId());
             // The channel selector part's output must only be consumed by the part we are going to merge it with,
             if (connections.size() == 1)
             {
                 PartId destPartId = connections[0].m_Destination.m_PartId;
+                oss.str("");
+                oss << "    1 connection with destPartId:" << destPartId ;
+                std::cout << oss.str() << std::endl;
                 if (m_Parts[destPartId]->MergeWithChannelSelectorBefore(channelSelectorWeights))
                 {
+                    oss.str("");
+                    oss << "    has 1 connection, merged after successfully";
+                    std::cout << oss.str() << std::endl;
                     // Merge successful
 
                     // Merge operation IDs
@@ -236,19 +253,42 @@ void GraphOfParts::MergeChannelSelectors()
                     partIt = m_Parts.erase(partIt);
                     continue;
                 }
+                else
+                {
+                    oss.str("");
+                    oss << "    merge after failed MergeWithChannelSelectorBefore";
+                    std::cout << oss.str() << std::endl;
+                }
             }
+            else
+            {
+                oss.str("");
+                oss << "    has multiple connections:" << connections.size();
+                std::cout << oss.str() << std::endl;
+            }   
         }
 
         // Check if can be merged with the part beforehand
+        
+        oss.str("");
+        oss << "  Check if can be merged with the part beforehand";
+        std::cout << oss.str() << std::endl;
         {
             std::vector<PartConnection> connections = GetSourceConnections(channelSelectorPart->GetPartId());
             assert(connections.size() == 1);    // Channel selectors are single-input single-output
             PartId srcPartId = connections[0].m_Source.m_PartId;
+            oss.str("");
+            oss << "    1 connection with srcPartId:" << srcPartId;
+            std::cout << oss.str() << std::endl;
             // The part we are going to merge it with can't have a shared output - it must only be connected with the channel selector part
             if (GetDestinationConnections(srcPartId).size() == 1)
             {
-                if (m_Parts[srcPartId]->MergeWithChannelSelectorAfter(channelSelectorWeights))
+                bool merge_after = m_Parts[srcPartId]->MergeWithChannelSelectorAfter(channelSelectorWeights);
+                if (merge_after)
                 {
+                    oss.str("");
+                    oss << "    has 1 connection, merged before successfully";
+                    std::cout << oss.str() << std::endl;
                     // Merge successful
 
                     // Merge operation IDs
@@ -270,6 +310,18 @@ void GraphOfParts::MergeChannelSelectors()
                     partIt = m_Parts.erase(partIt);
                     continue;
                 }
+                else
+                {
+                    oss.str("");
+                    oss << "    merge after failed MergeWithChannelSelectorAfter";
+                    std::cout << oss.str() << std::endl;
+                }
+            }
+            else
+            {
+                oss.str("");
+                oss << "    has multiple connections:" << connections.size();
+                std::cout << oss.str() << std::endl;
             }
         }
 
